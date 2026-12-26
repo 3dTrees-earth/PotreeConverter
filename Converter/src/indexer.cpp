@@ -318,7 +318,7 @@ namespace indexer{
 		};
 
 		string targetDir = this->targetDir;
-		TaskPool<LoadTask> pool(16, [targetDir](shared_ptr<LoadTask> task) {
+		TaskPool<LoadTask> pool(std::min(16, options.numThreads), [targetDir](shared_ptr<LoadTask> task) {
 			string octreePath = targetDir + "/tmpChunkRoots.bin";
 
 			shared_ptr<Node> node = task->node;
@@ -789,8 +789,9 @@ void buildHierarchy(Indexer* indexer, Node* node, shared_ptr<Buffer> points, int
 			i64 index = gridIndexOf(i, points, bpp, scale, offset, min, size, counterGridSize);
 			i64 targetIndex = offsets[index]++;
 
-			if (targetIndex * bpp >= tmp->comittedCapacity) {
-				__debugbreak();
+			if (targetIndex < 0 || targetIndex >= tmp->comittedCapacity / bpp) {
+				std::cerr << "Point index exceeds temporary buffer capacity" << std::endl;
+				std::exit(EXIT_FAILURE);
 			}
 
 			memcpy(tmp->ptr + targetIndex * bpp, points->data_u8 + i * bpp, bpp);
@@ -1270,8 +1271,7 @@ void doIndexing(string targetDir, State& state, Options& options, Sampler& sampl
 	indexer.root = make_shared<Node>("r", chunks->min, chunks->max);
 	indexer.spacing = (chunks->max - chunks->min).x / 128.0;
 	if(options.format == "COPC"){
-		// LAZ needs larger nodes for good compression. This is also the default chunk size of LAZ files.
-		indexer.maxPointsPerNode = 50'000;
+		indexer.maxPointsPerNode = options.copcLeafPoints;
 	}
 	indexer.writer = OutputWriter::create(&indexer);
 
@@ -1308,9 +1308,7 @@ void doIndexing(string targetDir, State& state, Options& options, Sampler& sampl
 	atomic_int64_t activeThreads = 0;
 	mutex mtx_nodes;
 	vector<shared_ptr<Node>> nodes;
-	// int numThreads = numSampleThreads() + 4;
-	int numThreads = numSampleThreads() / 3 + 2;
-	// numThreads = 1;
+	int numThreads = std::min(options.numThreads, options.numThreads / 3 + 2);
 	TaskPool<Task> pool(numThreads, [&onNodeCompleted, &onNodeDiscarded, &writeAndUnload, &state, &options, &activeThreads, tStart, &lastReport, &totalPoints, totalBytes, &pointsProcessed, chunks, &indexer, &nodes, &mtx_nodes, &sampler](auto task) {
 		
 		auto chunk = task->chunk;

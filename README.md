@@ -38,10 +38,19 @@ Altough the converter made a major step to version 2.0, the format it produces i
 	* Poisson-disk sampling (default): ```PotreeConverter.exe <input> -o <outputDir> -m poisson```
 	* Random sampling: ```PotreeConverter.exe <input> -o <outputDir> -m random```
 
+Use `--numthreads N` to limit the number of workers per conversion pool on shared hosts.
+N must be a positive integer. Hardware concurrency is the default and upper limit.
+Counting and distribution each use up to N workers.
+Distribution overlaps a separate pool of up to N file writers. Sampling uses up to
+min(N, floor(N / 3) + 2) workers. Chunk root loading uses up to min(N, 16).
+On Unix the limit also applies to TBB. Pools can overlap and the converter uses
+auxiliary threads. Use CPU affinity to limit the entire process.
+
 ## COPC
 
 ```PotreeConverter.exe <input> -o <outputDir> --format copc``` creates a single [COPC](https://copc.io) file, ```<outputDir>/<name>.copc.laz```, instead of the Potree format.
 
+* `--copc-leaf-points N` sets the leaf split threshold before sampling. Use a positive integer (default 50000) with `--format copc`. Larger values can reduce the number of range requests but make each request larger. Internal nodes may exceed the threshold.
 * The output uses LAS point format 6, 7 (with RGB) or 8 (with RGB and NIR). Older formats are converted. Waveforms are not supported.
 * ```--attributes``` only affects RGB, NIR and extra attributes, because the others are mandatory in these point formats.
 * The coordinate system is copied from the input. COPC requires WKT, so if the input uses GeoTIFF keys, specify it with ```--projection "<WKT>"```.

@@ -2,6 +2,10 @@
 
 #include <iostream>
 #include <execution>
+#include <charconv>
+#ifdef __unix__
+#include <tbb/global_control.h>
+#endif
 
 #include "unsuck/unsuck.hpp"
 #include "chunker_countsort_laszip.h"
@@ -29,6 +33,8 @@ Options parseArguments(int argc, char** argv) {
 	args.addArgument("format", "Output format \"POTREE\" (default), \"COPC\"");
 	args.addArgument("encoding", "Encoding type \"BROTLI\", \"UNCOMPRESSED\" (default). Potree format only.");
 	args.addArgument("method,m", "Point sampling method \"poisson\", \"random\"");
+	args.addArgument("numthreads", "Maximum workers per conversion pool (default: hardware concurrency)");
+	args.addArgument("copc-leaf-points", "COPC leaf split threshold before sampling (default: 50000)");
 	args.addArgument("chunkMethod", "Chunking method");
 	args.addArgument("keep-chunks", "Skip deleting temporary chunks during conversion");
 	args.addArgument("compress-chunks", "Compress temporarily generated chunks to reduce max disk space needed. ");
@@ -156,7 +162,28 @@ Options parseArguments(int argc, char** argv) {
 		stage = args.get("stage").as<string>();
 	}
 
+	auto positiveInt = [&](const string& name, int fallback) {
+		if (!args.has(name)) return fallback;
+		auto values = args.get(name).as<vector<string>>();
+		if (values.size() == 1) {
+			const auto& value = values.front();
+			auto end = value.data() + value.size();
+			int n;
+			auto result = std::from_chars(value.data(), end, n);
+			if (result.ec == std::errc{} && result.ptr == end && n > 0) return n;
+		}
+		cerr << "--" << name << " requires one positive integer" << endl;
+		exit(EXIT_FAILURE);
+	};
+
 	Options options;
+	int available = std::max(1, int(std::thread::hardware_concurrency()));
+	options.numThreads = std::min(available, positiveInt("numthreads", available));
+	if (args.has("copc-leaf-points") && format != "COPC") {
+		cerr << "--copc-leaf-points requires --format copc" << endl;
+		exit(EXIT_FAILURE);
+	}
+	options.copcLeafPoints = positiveInt("copc-leaf-points", options.copcLeafPoints);
 	options.source = source;
 	options.outdir = outdir;
 	options.chunkdir = chunkdir;
@@ -636,11 +663,12 @@ int main(int argc, char** argv) {
 	auto exePath = fs::canonical(fs::absolute(argv[0])).parent_path().string();
 
 	launchMemoryChecker(2 * 1024, 0.1);
-	auto cpuData = getCpuData();
-
-	cout << "#threads: " << cpuData.numProcessors << endl;
-
 	auto options = parseArguments(argc, argv);
+#ifdef __unix__
+	// Bound the TBB workers used by parallel standard library algorithms as well.
+	tbb::global_control limit(tbb::global_control::max_allowed_parallelism, options.numThreads);
+#endif
+	cout << "#threads per pool: " << options.numThreads << endl;
 
 	auto [name, sources] = curateSources(options.source);
 	if (options.name.size() == 0) {
