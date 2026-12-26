@@ -789,8 +789,9 @@ void buildHierarchy(Indexer* indexer, Node* node, shared_ptr<Buffer> points, int
 			i64 index = gridIndexOf(i, points, bpp, scale, offset, min, size, counterGridSize);
 			i64 targetIndex = offsets[index]++;
 
-			if (targetIndex * bpp >= tmp->comittedCapacity) {
-				__debugbreak();
+			if (targetIndex < 0 || targetIndex >= tmp->comittedCapacity / bpp) {
+				std::cerr << "Point index exceeds temporary buffer capacity" << std::endl;
+				std::exit(EXIT_FAILURE);
 			}
 
 			memcpy(tmp->ptr + targetIndex * bpp, points->data_u8 + i * bpp, bpp);
