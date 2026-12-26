@@ -318,7 +318,7 @@ namespace indexer{
 		};
 
 		string targetDir = this->targetDir;
-		TaskPool<LoadTask> pool(16, [targetDir](shared_ptr<LoadTask> task) {
+		TaskPool<LoadTask> pool(std::min(16, options.numThreads), [targetDir](shared_ptr<LoadTask> task) {
 			string octreePath = targetDir + "/tmpChunkRoots.bin";
 
 			shared_ptr<Node> node = task->node;
@@ -1309,9 +1309,7 @@ void doIndexing(string targetDir, State& state, Options& options, Sampler& sampl
 	atomic_int64_t activeThreads = 0;
 	mutex mtx_nodes;
 	vector<shared_ptr<Node>> nodes;
-	// int numThreads = numSampleThreads() + 4;
-	int numThreads = numSampleThreads() / 3 + 2;
-	// numThreads = 1;
+	int numThreads = std::min(options.numThreads, options.numThreads / 3 + 2);
 	TaskPool<Task> pool(numThreads, [&onNodeCompleted, &onNodeDiscarded, &writeAndUnload, &state, &options, &activeThreads, tStart, &lastReport, &totalPoints, totalBytes, &pointsProcessed, chunks, &indexer, &nodes, &mtx_nodes, &sampler](auto task) {
 		
 		auto chunk = task->chunk;

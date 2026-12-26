@@ -38,6 +38,14 @@ Altough the converter made a major step to version 2.0, the format it produces i
 	* Poisson-disk sampling (default): ```PotreeConverter.exe <input> -o <outputDir> -m poisson```
 	* Random sampling: ```PotreeConverter.exe <input> -o <outputDir> -m random```
 
+Use `--numthreads N` to limit the number of workers per conversion pool on shared hosts.
+N must be a positive integer. Hardware concurrency is the default and upper limit.
+Counting and distribution each use up to N workers.
+Distribution overlaps a separate pool of up to N file writers. Sampling uses up to
+min(N, floor(N / 3) + 2) workers. Chunk root loading uses up to min(N, 16).
+On Unix the limit also applies to TBB. Pools can overlap and the converter uses
+auxiliary threads. Use CPU affinity to limit the entire process.
+
 ## COPC
 
 ```PotreeConverter.exe <input> -o <outputDir> --format copc``` creates a single [COPC](https://copc.io) file, ```<outputDir>/<name>.copc.laz```, instead of the Potree format.

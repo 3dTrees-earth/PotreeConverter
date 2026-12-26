@@ -48,12 +48,6 @@ namespace fs = std::filesystem;
 
 namespace chunker_countsort_laszip {
 
-	auto numChunkerThreads = getCpuData().numProcessors;
-	auto numFlushThreads = getCpuData().numProcessors;
-
-	// auto numChunkerThreads = 1;
-	// auto numFlushThreads = 1;
-
 	int maxPointsPerChunk = 5'000'000;
 	int gridSize = 128;
 	mutex mtx_attributes;
@@ -135,7 +129,7 @@ namespace chunker_countsort_laszip {
 		vector<int> grid;
 	};
 
-	vector<std::atomic_int32_t> countPointsInCells(vector<Source> sources, Vector3 min, Vector3 max, int64_t gridSize, State& state, Attributes& outputAttributes, Monitor* monitor) {
+	vector<std::atomic_int32_t> countPointsInCells(int numChunkerThreads, vector<Source> sources, Vector3 min, Vector3 max, int64_t gridSize, State& state, Attributes& outputAttributes, Monitor* monitor) {
 
 		cout << endl;
 		cout << "=======================================" << endl;
@@ -820,7 +814,7 @@ namespace chunker_countsort_laszip {
 		state.bytesProcessed = 0;
 		state.duration = 0;
 
-		writer = new ConcurrentWriter(numFlushThreads, state);
+		writer = new ConcurrentWriter(options.numThreads, state);
 
 		printElapsedTime("distributePoints0", tStart);
 
@@ -1084,7 +1078,7 @@ namespace chunker_countsort_laszip {
 
 		};
 
-		TaskPool<Task> pool(numChunkerThreads, processor);
+		TaskPool<Task> pool(options.numThreads, processor);
 
 		for (auto source: sources) {
 
@@ -1389,7 +1383,7 @@ namespace chunker_countsort_laszip {
 		}
 
 		// COUNT
-		auto grid = countPointsInCells(sources, min, max, gridSize, state, outputAttributes, monitor);
+		auto grid = countPointsInCells(options.numThreads, sources, min, max, gridSize, state, outputAttributes, monitor);
 
 		{ // DISTIRBUTE
 			auto tStartDistribute = now();

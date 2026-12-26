@@ -119,7 +119,7 @@ namespace ChunkRefiner {
 		return chunks;
 	}
 
-	void refineChunk(shared_ptr<Chunk> chunk, Attributes attributes) {
+	void refineChunk(shared_ptr<Chunk> chunk, Attributes attributes, int numThreads) {
 
 		cout << "refine " << chunk->id << endl;
 
@@ -134,7 +134,7 @@ namespace ChunkRefiner {
 			int64_t numPoints = 0;
 		};
 
-		TaskPool<Task> pool(16, [chunk, &chunkParts, attributes, &counters, gridSize](auto task){
+		TaskPool<Task> pool(std::min(16, numThreads), [chunk, &chunkParts, attributes, &counters, gridSize](auto task){
 			vector<uint8_t> points = readBinaryFile(chunk->file, task->start, task->size);
 
 			auto min = chunk->min;
@@ -216,7 +216,7 @@ namespace ChunkRefiner {
 
 	}
 
-	void refine(string targetDir, State& state) {
+	void refine(string targetDir, State& state, const Options& options) {
 		
 		int64_t maxPointsPerChunk = 10'000'000;
 
@@ -241,7 +241,7 @@ namespace ChunkRefiner {
 		}
 
 		for (auto chunk : tooLargeChunks) {
-			refineChunk(chunk, chunks->attributes);
+			refineChunk(chunk, chunks->attributes, options.numThreads);
 		}
 
 		printElapsedTime("refine end", 0);
