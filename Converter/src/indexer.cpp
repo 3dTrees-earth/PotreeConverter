@@ -1271,8 +1271,7 @@ void doIndexing(string targetDir, State& state, Options& options, Sampler& sampl
 	indexer.root = make_shared<Node>("r", chunks->min, chunks->max);
 	indexer.spacing = (chunks->max - chunks->min).x / 128.0;
 	if(options.format == "COPC"){
-		// LAZ needs larger nodes for good compression. This is also the default chunk size of LAZ files.
-		indexer.maxPointsPerNode = 50'000;
+		indexer.maxPointsPerNode = options.copcLeafPoints;
 	}
 	indexer.writer = OutputWriter::create(&indexer);
 

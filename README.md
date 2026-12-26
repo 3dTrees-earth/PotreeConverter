@@ -50,6 +50,7 @@ auxiliary threads. Use CPU affinity to limit the entire process.
 
 ```PotreeConverter.exe <input> -o <outputDir> --format copc``` creates a single [COPC](https://copc.io) file, ```<outputDir>/<name>.copc.laz```, instead of the Potree format.
 
+* `--copc-leaf-points N` sets the leaf split threshold before sampling. Use a positive integer (default 50000) with `--format copc`. Larger values can reduce the number of range requests but make each request larger. Internal nodes may exceed the threshold.
 * The output uses LAS point format 6, 7 (with RGB) or 8 (with RGB and NIR). Older formats are converted. Waveforms are not supported.
 * ```--attributes``` only affects RGB, NIR and extra attributes, because the others are mandatory in these point formats.
 * The coordinate system is copied from the input. COPC requires WKT, so if the input uses GeoTIFF keys, specify it with ```--projection "<WKT>"```.

@@ -34,6 +34,7 @@ Options parseArguments(int argc, char** argv) {
 	args.addArgument("encoding", "Encoding type \"BROTLI\", \"UNCOMPRESSED\" (default). Potree format only.");
 	args.addArgument("method,m", "Point sampling method \"poisson\", \"random\"");
 	args.addArgument("numthreads", "Maximum workers per conversion pool (default: hardware concurrency)");
+	args.addArgument("copc-leaf-points", "COPC leaf split threshold before sampling (default: 50000)");
 	args.addArgument("chunkMethod", "Chunking method");
 	args.addArgument("keep-chunks", "Skip deleting temporary chunks during conversion");
 	args.addArgument("compress-chunks", "Compress temporarily generated chunks to reduce max disk space needed. ");
@@ -178,6 +179,11 @@ Options parseArguments(int argc, char** argv) {
 	Options options;
 	int available = std::max(1, int(std::thread::hardware_concurrency()));
 	options.numThreads = std::min(available, positiveInt("numthreads", available));
+	if (args.has("copc-leaf-points") && format != "COPC") {
+		cerr << "--copc-leaf-points requires --format copc" << endl;
+		exit(EXIT_FAILURE);
+	}
+	options.copcLeafPoints = positiveInt("copc-leaf-points", options.copcLeafPoints);
 	options.source = source;
 	options.outdir = outdir;
 	options.chunkdir = chunkdir;

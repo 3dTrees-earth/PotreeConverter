@@ -159,6 +159,7 @@ inline void dbgPrint_ts_later(string message, bool now = false) {
 
 struct Options {
 	int numThreads = 1;
+	int copcLeafPoints = 50'000;
 
 	vector<string> source;
 	string format = "POTREE"; // "POTREE", "COPC"
